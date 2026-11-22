@@ -15,8 +15,9 @@
 > `main_doc.txt` tam **30** cümleye bölünüyor; corpus'ta **2095** document cümlesi
 > var. Matching rule, **[0.262, 0.812]** aralığındaki her threshold için belge
 > başına beklenen sayıları (8/5/4/2/1) birebir üretiyor (biz **0.5** kullanıyoruz).
-> Index'i **content word**'lerle kurmak, candidate karşılaştırmalarını brute
-> force'un **~0.12 katına** düşürürken sonucu bozmuyor. Abbreviation/decimal
+> Nadir kelimelerden başlayan **prefix filter**, candidate karşılaştırmalarını brute
+> force'un küçük bir kesrine düşürürken sonucu bozmuyor (pigeonhole ile hiçbir eşleşme
+> kaçmaz). Abbreviation/decimal
 > kaynaklı sentence splitting riski gerçek (örnek sette: `St.`×7, `Mr.`×4,
 > decimal ×67).
 
@@ -120,38 +121,44 @@ Bu, "her adayı dene" brute-force stratejisidir ve dersin çerçevesi birebir uy
 
 ### 4.3 Efficient (hashing, Lecture 7)
 
-Tüm document cümlelerini bir kez önişleyip iki yapı kur (space-for-time):
+Efficient sürüm tek bir yapı üzerine kurulu (space-for-time): bir **inverted index**.
 
-- **(a) exact-match set** — tüm cümlenin hash'inden oluşan bir hash set; birebir
-  kopyalar beklenen O(1)'de bulunur. Bu bir `Jaccard = 1.0` **fast path'tir, bir
-  "dur" değil**: bir `main_doc` cümlesi bir belgede birebir kopya *ve* başka bir
-  belgede yakın kopya olabilir, ikisi de sayılmalı.
-- **(b) CONTENT WORD üzerinde inverted index** —
-  `contentTokenHash → (docId, sentenceId) listesi` hash map'i; token'lar **küçük bir
-  stopword listesi çıkarıldıktan sonra** (~100 çok yaygın kelime: the, of, and, to,
-  a …) anahtarlanır.
+**Index kurma.** `kelime → o kelimeyi içeren document cümlelerinin listesi` hash
+map'i. Map, **kendi polynomial hash'imizle** (`polyHash` + `CustomHash` functor)
+anahtarlanır — "hashing'i kendimiz yazdık" kuralını bu karşılar. Birebir kopyalar
+ayrı bir yapı gerektirmez: tüm kelimelerini paylaştıkları için index'te doğal olarak
+bulunur ve Jaccard = 1.0 verir.
 
-Her `main_doc` cümlesi için: index'ten **candidate** document cümlelerini topla
-(≥1 *content* word paylaşanlar) ve full-token Jaccard'ı yalnızca candidate'lara
-uygula.
+**Aday seçme (iki süzgeç).** Her `main_doc` cümlesi için:
 
-> **Content word neden — "efficient"i gerçekten efficient yapan karar.**
-> Örnek sette ölçüldü (2026-11-16): `"the"` tüm 2095 document cümlesinin
-> **%91.3'ünde**, `"of"` %83.9'unda geçiyor. Index'i *her* token'la anahtarlamak
-> "≥1 ortak token" filtresini cümlelerin **%95.4'ünü** candidate yapar → efficient
-> sürüm brute force'un **0.954 katı** iş yapar (gerçek bir hızlanma yok). Stopword'leri
-> **sadece index key'lerinden** çıkarmak candidate'ları **~0.12 kata** düşürür (≈8×
-> az karşılaştırma) ve 8/5/4/2/1'i **yine birebir üretir** (doğrulandı). Match skoru
-> hâlâ **tüm** token'ları kullandığı için accuracy değişmez — sadece shortlist küçülür.
+- **Prefix filter (rare words first):** cümlenin kelimelerini **nadirden sık'a**
+  sırala, sadece ilk **`p = ⌊(1−THRESHOLD)·kelime_sayısı⌋ + 1`** nadir kelimeyi
+  index'te ara. *Pigeonhole:* Jaccard ≥ THRESHOLD ise ana cümlenin kelimelerinin en
+  fazla `⌊(1−THRESHOLD)·kelime_sayısı⌋` tanesi ortak-olmayabilir; `p` bundan bir fazla
+  olduğu için en az bir ortak kelime ilk `p`'dedir → aday kesinlikle bulunur, hiçbir
+  gerçek eşleşme kaçmaz.
+- **Length filter:** uzunlukları çok farklı cümleleri hesaplamadan atla
+  (`lenB < THRESHOLD·lenA` veya tersi → Jaccard zaten THRESHOLD'a ulaşamaz, güvenli).
 
-- **Brute force ile correctness:** gerçek her yakın kopya ("küçük düzenleme") content
-  word paylaşır, dolayısıyla her zaman candidate'tır; birebir kopyalar da exact-match
-  set'te yakalanır. Tek teorik boşluk — iki *farklı* cümlenin threshold'a yalnızca
-  **ortak stopword'lerle** ulaşması — doğal metinde makul bir threshold'da oluşmaz;
-  örnek sette brute force ile eşitliği tekrar doğrular ve raporda dürüstçe belirtiriz.
-- **"Hashing'i kendimiz yazdık":** token'lar ve tüm cümle için bir polynomial hash
-  (Lecture 7'deki `h(K) = K mod m`'in string'e genellemesi); standard container'lar
-  yalnızca hash'lenmiş key'leri saklamak için kullanılır.
+Kalan adaylara full-token Jaccard uygula.
+
+> **Neden prefix filter — "efficient"i gerçekten efficient yapan karar.**
+> Örnek sette ölçüldü: `"the"` tüm ~2016 document cümlesinin **~%91'inde** geçiyor.
+> Index'i her kelimeyle kurup "≥1 ortak kelime" ile aday seçersen cümlelerin **~%95'i**
+> aday olur → efficient sürüm brute force'un **~0.95 katı** iş yapar (gerçek hızlanma
+> yok). "the/of/and" en sık kelimeler olduğu için prefix sıralamasında **sona** gider,
+> ilk `p` nadir kelimeye girmez → dev listelerine hiç bakılmaz. Böylece karşılaştırma
+> sayısı brute force'un küçük bir kesrine iner (örnek sette ~**3–4×** hızlanma), sonuç
+> **birebir** aynı kalır.
+
+- **Brute force ile correctness:** prefix filter (pigeonhole) + length filter her
+  ikisi de **güvenli eleme** yapar — atılan hiçbir çift THRESHOLD'a ulaşamaz.
+  Dolayısıyla efficient sürüm brute force ile **aynı eşleşmeleri** verir; program bunu
+  her çalıştırmada `Identical matches: YES` ile doğrular.
+- **"Hashing'i kendimiz yazdık":** `polyHash` = 64-bit polynomial hash
+  (`h = h·base + c`, Lecture 7'deki `h(K) = K mod m`'in string'e genellemesi);
+  `CustomHash` functor'ıyla standard `unordered_map`'e bağlanır (container serbest,
+  hash fonksiyonu bizim).
 
 Değerlendirilip **elenen alternatifler (efficient için):**
 - Horspool / Boyer–Moore (Lecture 7): substring search yapar — cümle düzeyinde
@@ -183,7 +190,7 @@ Değerlendirilip **elenen alternatifler (efficient için):**
 Tanımlar: `S_m` = `main_doc` cümle sayısı; `S_d` = tüm belgelerdeki toplam cümle;
 `D` = belge sayısı; `L` = cümle başına ortalama kelime.
 
-| Adım | Brute force | Efficient (content-word index) |
+| Adım | Brute force | Efficient (inverted index + prefix filter) |
 |------|-------------|-------------------------------|
 | Read + normalize + tokenize | O((S_m + S_d)·L) | O((S_m + S_d)·L) |
 | Index kurma | — | O(S_d·L) |
@@ -191,14 +198,15 @@ Tanımlar: `S_m` = `main_doc` cümle sayısı; `S_d` = tüm belgelerdeki toplam 
 | Ekstra space | O((S_m + S_d)·L) | O(S_d·L) index için (space-for-time bedeli) |
 
 **Efficient sınırın dürüst ifadesi.** Bir inverted-index lookup O(posting uzunluğu)
-maliyetlidir. Key'ler stopword içerseydi, en sık posting'ler Θ(S_d) olur ve *typical*
-durumu Θ(S_m·S_d·L)'ye — yani brute force'tan iyi değil — iter. **Content word**'le
-anahtarlamak, kopyayı gerçekten gösteren ayırt edici kelimeler için posting'leri kısa
-tutar; pratikte candidate toplamı S_m·S_d'nin küçük bir kesridir (örnekte ≈**0.12×**).
-Biz **worst case**'i O(S_m·S_d·L) olarak (her cümlenin bir content word paylaştığı
-adversarial metin) belirtir ve ölçülen tipik hızlanmayı raporlarız — garanti bir
-near-linear sınır **iddia etmeyiz**. Çift başına Jaccard, `std::unordered_set` ile
-**O(L)**'dir (sorting / nested loop değil); raporda bunu sabitleriz.
+maliyetlidir. Her kelimeyi arasaydık en sık posting'ler Θ(S_d) olur (ör. `"the"`
+cümlelerin ~%91'inde) ve *typical* durum Θ(S_m·S_d·L)'ye — yani brute force'tan iyi
+değil — iner. **Prefix filter** sadece en nadir `p` kelimeyi aradığı için sık
+kelimelerin dev posting'lerine hiç bakılmaz; pratikte candidate toplamı S_m·S_d'nin
+küçük bir kesridir (örnek sette ~**3–4×** hızlanma). Biz **worst case**'i O(S_m·S_d·L)
+olarak (her cümlenin bir nadir kelime paylaştığı adversarial metin) belirtir ve ölçülen
+tipik hızlanmayı raporlarız — garanti bir near-linear sınır **iddia etmeyiz**. Çift
+başına Jaccard, **sıralı vektörler üzerinde two-pointer merge** ile **O(L)**'dir
+(sorting / nested loop değil).
 
 ---
 
@@ -316,7 +324,7 @@ olarak uygulama aşamasında belirlenir.
 | Kriter | Puan | Nerede karşılanıyor |
 |--------|------|---------------------|
 | Correctness & accuracy | 25 | matching rule + örnek test vs `expected_output.txt` |
-| Efficiency | 25 | hashing + content-word inverted index; timing table |
+| Efficiency | 25 | hashing + inverted index + prefix filter; timing table |
 | Rapor analizi | 25 | §6 Big-O + §7 empirical (table + plot) + karşılaştırma |
 | Code quality | 10 | temiz modüler C++, yorumlar, build/run talimatları |
 | Presentation & Q&A | 15 | sade tasarım; her üye açıklamaya hazır |

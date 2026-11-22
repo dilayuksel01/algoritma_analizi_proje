@@ -37,10 +37,11 @@ ilerleme günlüğü için **[docs/progress.md](docs/progress.md)**; bekleyen ka
   ve sırasızdır.
 - **Brute force** her `main_doc` cümlesini her document cümlesiyle karşılaştırır —
   Lecture 4 baseline'ı.
-- **Efficient** document cümlelerini bir hash set'e (birebir kopyalar) ve bir
-  `content word → cümleler` **inverted index**'ine önişler, sonra yalnızca ortak bir
-  content word paylaşan candidate cümlelerle karşılaştırır — Lecture 7 space-for-time
-  tradeoff'u. Aynı sonuç, çok daha az karşılaştırma.
+- **Efficient** document cümlelerini (kendi polynomial hash'imizle) bir
+  `kelime → cümleler` **inverted index**'ine önişler; her `main_doc` cümlesi için
+  sadece en **nadir** kelimeleri arayıp (**prefix filter**, pigeonhole) + uzunluk
+  elemesiyle aday cümleleri bulur, kalanlara Jaccard uygular — Lecture 7 space-for-time
+  tradeoff'u. Brute force ile **aynı sonuç**, çok daha az karşılaştırma.
 
 ## Klasör yapısı
 

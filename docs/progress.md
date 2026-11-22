@@ -24,15 +24,14 @@ giriş en üstte. Her giriş: ne yapıldı, sırada ne var, kararlar, açık sor
 
 ---
 
-## 2026-11-20 — Modüler C++ Kodlama Tamamlandı & Doğrulandı
+## 2026-11-20 — C++ Kodlama Tamamlandı & Doğrulandı
 
 **Yapıldı**
-- Kök dizindeki uzantısız taslak dosyalar (`main`, `brute_force`, `better_solution`) kaldırılıp, temiz ve modüler `.cpp` / `.hpp` mimarisine geçildi:
-  - `common.hpp`: Cümle bölme (abbreviation ve decimal korumalı), tokenization, Jaccard benzerliği ($O(|a|+|b|)$) ve elle yazılmış **64-bit Polynomial Rolling Hash** (`polynomialHash` ve `CustomStringHash`).
-  - `brute_force.hpp` & `brute_force.cpp`: $O(S_m \cdot S_d \cdot L)$ karşılaştırma yapan baseline algoritma.
-  - `better_solution.hpp` & `better_solution.cpp`: Kendi hash fonksiyonumuz ile oluşturulan Ters İndeks (Inverted Index), nadir kelimelere göre sıralama (rare words first), Pigeonhole prensipli Prefix Filtering ve Uzunluk Filtresi (Length Filter).
-  - `main.cpp`: Standart çalıştırma, `--brute` ve `--benchmark` bayrakları. Çıktı formatı `expected_output.txt` ile birebir uyumlu.
-- Program `g++ -O2 -std=c++17 main.cpp brute_force.cpp better_solution.cpp -o plagiarism` ile derlendi.
+- Kök dizindeki uzantısız taslak dosyalar (`main`, `brute_force`, `better_solution`) kaldırılıp, tüm program **tek bir temiz, yorumlu `main.cpp`** dosyasında toplandı (hocanın tek-PDF kuralına uygun):
+  - **Sentence splitting** (abbreviation + decimal korumalı), **tokenization**, **Jaccard** benzerliği ($O(|a|+|b|)$) ve elle yazılmış **64-bit Polynomial Hash** (`polyHash` + `CustomHash` functor).
+  - **Brute force** ($O(S_m \cdot S_d \cdot L)$ baseline) ve **Efficient** sürümü: kendi hash'imizle **Inverted Index** + nadir-kelime sıralaması + **Pigeonhole Prefix Filtering** + **Length Filter**.
+  - `--brute` ve `--benchmark` bayrakları. Çıktı formatı `expected_output.txt` ile birebir uyumlu.
+- Program tek dosya olarak derlenir: `g++ -O2 -std=c++17 main.cpp -o plagiarism` (ya da `CMakeLists.txt` ile).
 - `data/sample_set` üzerinde test edildi:
   - Beklenen tüm belgeler tam oranlarla tespit edildi (`document18.txt`: 26.7%, `document14.txt`: 16.7%, `document20.txt`: 13.3%, `document3.txt`: 6.7%, `document4.txt`: 3.3%, diğerleri: 0.0%).
   - Brute Force ve Efficient sürümlerinin **%100 aynı sonuçları** (`Identical matches: YES`) ürettiği doğrulandı.
