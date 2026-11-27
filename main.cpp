@@ -89,32 +89,40 @@ vector<string> extractWords(string text) {
 
 // Check if a period '.' is part of a common abbreviation or decimal
 bool isAbbreviation(const string& text, int i) {
+
     // Check single letter initial (e.g. "U.S." or "A.")
     if (i > 0 && isalpha((unsigned char)text[i - 1])) {
-        if (i == 1 || !isalpha((unsigned char)text[i - 2])) {
-            return true;
+
+        if (i == 1 ||
+    (!isalpha((unsigned char)text[i - 2]) &&
+     text[i - 2] != '\'')) {
+    return true;
         }
     }
 
     // Common abbreviations
     static const vector<string> titles = {
-        "Mr", "Mrs", "Ms", "Dr", "St", "Mt", "No", "Gen", "Col", "Capt", "Sen", "Rep"
+        "Mr", "Mrs", "Ms", "Dr", "St", "Mt",
+        "No", "Gen", "Col", "Capt", "Sen", "Rep"
     };
 
     for (const auto& title : titles) {
         int len = (int)title.size();
+
         if (i >= len) {
             int start = i - len;
+
             if (text.compare(start, len, title) == 0) {
-                if (start == 0 || !isalpha((unsigned char)text[start - 1])) {
+                if (start == 0 ||
+                    !isalpha((unsigned char)text[start - 1])) {
                     return true;
                 }
             }
         }
     }
+
     return false;
 }
-
 // Read a file and split into clean sentences
 vector<Sentence> readFile(const string& path) {
     ifstream f(path);
