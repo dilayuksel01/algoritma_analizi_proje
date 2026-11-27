@@ -18,9 +18,7 @@ namespace fs = std::filesystem;
 // Matching threshold: sentences with Jaccard score >= 0.50 are considered plagiarized.
 const double THRESHOLD = 0.50;
 
-// ============================================================================
 // DATA STRUCTURES
-// ============================================================================
 
 // Represents a single sentence
 struct Sentence {
@@ -44,10 +42,10 @@ struct Match {
 // Matrix of results: results[docId][mainSentenceIndex] = best Match
 using Results = vector<vector<Match>>;
 
-// ============================================================================
+
 // HASH FUNCTION (Lecture 7: Hashing - written manually as required)
 // 64-bit Polynomial Rolling Hash: h = sum(c * base^i)
-// ============================================================================
+
 uint64_t polyHash(const string& str) {
     uint64_t h = 0;
     const uint64_t base = 1315423911ULL;
@@ -64,9 +62,8 @@ struct CustomHash {
     }
 };
 
-// ============================================================================
+
 // TEXT PROCESSING & SENTENCE SPLITTING
-// ============================================================================
 
 // Extract unique, sorted lowercase words from a string
 vector<string> extractWords(string text) {
@@ -172,10 +169,10 @@ vector<Sentence> readFile(const string& path) {
     return sentences;
 }
 
-// ============================================================================
+
 // SIMILARITY CALCULATION (Jaccard Index)
 // |A ∩ B| / |A ∪ B| using two pointers on sorted vectors in O(|A| + |B|) time.
-// ============================================================================
+
 double jaccard(const vector<string>& a, const vector<string>& b) {
     int i = 0, j = 0, common = 0;
     int sizeA = (int)a.size();
@@ -207,11 +204,11 @@ void updateMatch(Results& r, int docId, int mainIdx, int sourceIdx, double score
     }
 }
 
-// ============================================================================
+
 // ALGORITHM 1: BRUTE FORCE (Lecture 4: Baseline Exhaustive Search)
 // Compares every sentence of mainDoc with every sentence of all documents.
 // Time Complexity: O(S_m * S_d * L)
-// ============================================================================
+
 Results bruteForce(const vector<Sentence>& mainDoc, const vector<SourceSentence>& sources, int numDocs) {
     Results r(numDocs, vector<Match>(mainDoc.size()));
 
@@ -224,13 +221,13 @@ Results bruteForce(const vector<Sentence>& mainDoc, const vector<SourceSentence>
     return r;
 }
 
-// ============================================================================
+
 // ALGORITHM 2: EFFICIENT DETECTOR (Lecture 7: Hashing & Inverted Index)
 // 1. Inverted index maps words to sentence IDs using our custom polynomial hash.
 // 2. Length filter: skips pairs where max possible Jaccard is < THRESHOLD.
 // 3. Prefix filter: searches rare words first to prune candidate comparisons.
 // Time Complexity: O(S_d * L) index construction + O((S_m + candidates) * L) search
-// ============================================================================
+
 Results efficientSearch(const vector<Sentence>& mainDoc, const vector<SourceSentence>& sources, int numDocs) {
     // 1. Build Inverted Index using custom polynomial hash
     unordered_map<string, vector<int>, CustomHash> index;
@@ -284,9 +281,8 @@ Results efficientSearch(const vector<Sentence>& mainDoc, const vector<SourceSent
     return r;
 }
 
-// ============================================================================
 // MAIN FUNCTION & OUTPUT FORMATTER
-// ============================================================================
+
 int main(int argc, char* argv[]) {
     bool modeBrute = false;
     bool modeBenchmark = false;
